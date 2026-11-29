@@ -135,6 +135,14 @@
             user: "{{ dev_user }}"
             key: "{{ dev_ssh_public_key }}"
 
+        - name: Create the dev user's projects folder
+          ansible.builtin.file:
+            path: "/home/{{ dev_user }}/dev"
+            state: directory
+            owner: "{{ dev_user }}"
+            group: "{{ dev_user }}"
+            mode: "0755"
+
         - name: Make zsh the default shell and let the users run docker
           ansible.builtin.user:
             name: "{{ item.name }}"
