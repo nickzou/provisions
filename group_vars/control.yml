@@ -1,8 +1,13 @@
 ansible_connection: local
 ansible_python_interpreter: /usr/bin/python3
-shell_user: root
-user_home: /root
-dotfiles_dir: "{{ user_home }}/server-dotfiles"
+dev_user: nick
+dev_ssh_public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJXTLa2lF1guthy7BewrAYDdRczZi71+Jj5cQA6cft/q z.nick00@gmail.com"
+# Each gets zsh, docker access and its own clone of server-dotfiles.
+shell_users:
+  - name: root
+    home: /root
+  - name: "{{ dev_user }}"
+    home: "/home/{{ dev_user }}"
 
 # Web hosting (web.yml)
 server_hostname: parthica
