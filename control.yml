@@ -124,12 +124,26 @@
             state: started
             enabled: true
 
-        - name: Make zsh the default shell and let the user run docker
+        - name: Create the dev user with sudo
           ansible.builtin.user:
-            name: "{{ shell_user }}"
+            name: "{{ dev_user }}"
+            groups: sudo
+            append: true
+
+        - name: Authorize the dev user's SSH key
+          ansible.posix.authorized_key:
+            user: "{{ dev_user }}"
+            key: "{{ dev_ssh_public_key }}"
+
+        - name: Make zsh the default shell and let the users run docker
+          ansible.builtin.user:
+            name: "{{ item.name }}"
             shell: /usr/bin/zsh
             groups: docker
             append: true
+          loop: "{{ shell_users }}"
+          loop_control:
+            label: "{{ item.name }}"
 
         # 00- so it wins: sshd keeps the first value it reads, and drop-ins load
         # alphabetically ahead of cloud-init's 50-cloud-init.conf.
@@ -144,62 +158,19 @@
           notify: Reload sshd
 
     - name: User setup
-      become: true
-      become_user: "{{ shell_user }}"
-      block:
-        - name: Clone dotfiles
-          ansible.builtin.git:
-            repo: https://github.com/nickzou/server-dotfiles.git
-            dest: "{{ dotfiles_dir }}"
-            version: main
-            update: true
-            force: true
-          notify: Reload tmux config
-
-        - name: Check for default dotfiles that would conflict with stow
-          ansible.builtin.stat:
-            path: "{{ user_home }}/{{ item }}"
-          loop: [.bashrc, .bash_aliases, .zshrc]
-          register: default_dotfiles
-
-        - name: Back up default dotfiles so stow can replace them with links
-          ansible.builtin.command:
-            cmd: mv "{{ item.stat.path }}" "{{ item.stat.path }}.bak"
-          loop: "{{ default_dotfiles.results }}"
-          loop_control:
-            label: "{{ item.item }}"
-          when: item.stat.exists and item.stat.isreg
-
-        - name: Stow dotfiles
-          ansible.builtin.command:
-            cmd: stow --restow {{ item }}
-            chdir: "{{ dotfiles_dir }}"
-          loop: [zsh, bash, nvim, tmux, starship, lsd, lazygit, fastfetch]
-          changed_when: false
-
-        - name: Install tpm and tmux plugins
-          ansible.builtin.command: "{{ dotfiles_dir }}/tmux/bootstrap.sh"
-          register: tmux_bootstrap
-          changed_when: "'nstalling' in tmux_bootstrap.stdout"
-          notify: Reload tmux config
-
-        - name: Check whether gh is logged in
-          ansible.builtin.command: gh auth status
-          register: gh_auth
-          changed_when: false
-          failed_when: false
-
-        - name: Install gh-dash extension
-          ansible.builtin.command: gh extension install dlvhdr/gh-dash
-          args:
-            creates: "{{ user_home }}/.local/share/gh/extensions/gh-dash"
-          when: gh_auth.rc == 0
-
-        - name: Install Claude Code
-          ansible.builtin.shell: set -o pipefail && curl -fsSL https://claude.ai/install.sh | bash
-          args:
-            executable: /bin/bash
-            creates: "{{ user_home }}/.local/bin/claude"
+      ansible.builtin.include_tasks:
+        file: tasks/user_setup.yml
+        apply:
+          become: true
+          become_user: "{{ shell_user }}"
+      loop: "{{ shell_users }}"
+      loop_control:
+        loop_var: shell
+        label: "{{ shell.name }}"
+      vars:
+        shell_user: "{{ shell.name }}"
+        user_home: "{{ shell.home }}"
+        dotfiles_dir: "{{ shell.home }}/server-dotfiles"
 
   handlers:
     - name: Restart Docker
@@ -216,8 +187,11 @@
 
     - name: Reload tmux config
       become: true
-      become_user: "{{ shell_user }}"
+      become_user: "{{ item.name }}"
       ansible.builtin.shell: >-
         if tmux has-session 2>/dev/null; then
-        tmux source-file {{ user_home }}/.config/tmux/tmux.conf;
+        tmux source-file {{ item.home }}/.config/tmux/tmux.conf;
         fi
+      loop: "{{ shell_users }}"
+      loop_control:
+        label: "{{ item.name }}"
