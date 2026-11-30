@@ -22,6 +22,7 @@ deploy_ssh_public_keys:
 web_apps:
   - nick-zou
   - twilight-of-steel
+  - twilight-of-steel-previews
   - clickup-dashboard
 traefik_version: v3.7.19
 # Optional: set to register the Let's Encrypt account with an email address.
