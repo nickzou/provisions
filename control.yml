@@ -19,6 +19,7 @@
       - lsd
       - build-essential
       - fastfetch
+      - btop
       - lazygit
       - git-delta
       - curl
