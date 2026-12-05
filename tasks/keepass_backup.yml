@@ -1,0 +1,60 @@
+---
+# Daily copy of the KeePass database from Google Drive to the Storage Box.
+#
+# Two pieces are set up by hand, once, because they need a person:
+#   - The Drive login: `rclone config` as root, new remote named "gdrive",
+#     type drive, scope drive.readonly (it opens a browser to sign in).
+#   - The Storage Box: add the public key this prints to the box, e.g. with
+#     `cat <key>.pub | ssh -p 23 <user>@<user>.your-storagebox.de install-ssh-key`.
+
+- name: Create the Storage Box SSH key
+  ansible.builtin.command:
+    cmd: ssh-keygen -t ed25519 -N "" -C "storagebox@{{ server_hostname }}" -f {{ storagebox_ssh_key }}
+    creates: "{{ storagebox_ssh_key }}"
+
+- name: Trust the Storage Box's host key
+  ansible.builtin.known_hosts:
+    name: "[{{ storagebox_user }}.your-storagebox.de]:23"
+    key: "{{ lookup('pipe', 'ssh-keyscan -t ed25519 -p 23 ' + storagebox_user + '.your-storagebox.de') }}"
+    path: /root/.ssh/known_hosts
+
+- name: Install keepass-backup
+  ansible.builtin.copy:
+    src: keepass-backup
+    dest: /usr/local/bin/keepass-backup
+    mode: "0755"
+
+- name: Write the backup settings
+  ansible.builtin.template:
+    src: keepass-backup/keepass-backup.env.j2
+    dest: /etc/keepass-backup.env
+    mode: "0644"
+
+- name: Install the backup service and timer
+  ansible.builtin.template:
+    src: "keepass-backup/keepass-backup.{{ item }}.j2"
+    dest: "/etc/systemd/system/keepass-backup.{{ item }}"
+    mode: "0644"
+  loop: [service, timer]
+  register: keepass_backup_units
+
+- name: Enable the backup timer
+  ansible.builtin.systemd_service:
+    name: keepass-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ keepass_backup_units.changed }}"
+  # A dry run doesn't write the units, so there's no timer yet to enable.
+  when: not ansible_check_mode
+
+- name: Show the Storage Box public key to install on the box
+  ansible.builtin.command:
+    cmd: cat {{ storagebox_ssh_key }}.pub
+  register: storagebox_pubkey
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Storage Box public key
+  ansible.builtin.debug:
+    msg: "{{ storagebox_pubkey.stdout }}"
+  when: not ansible_check_mode

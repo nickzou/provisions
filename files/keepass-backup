@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Copy the KeePass database from Google Drive to the Storage Box as a dated
+# file, skipping days it hasn't changed, and prune copies past the retention.
+# Settings come from /etc/keepass-backup.env (see tasks/keepass_backup.yml).
+set -euo pipefail
+
+: "${SOURCE:?}" "${STORAGEBOX_USER:?}" "${DEST_DIR:?}" "${KEEP_DAYS:?}" "${SSH_KEY:?}"
+
+# An on-the-fly rclone remote, so the Storage Box needs no rclone.conf entry.
+# The Drive remote ("gdrive") is in rclone.conf: it holds an OAuth token, so
+# it's set up by hand with `rclone config`, not by Ansible. The shell and hash
+# settings are what rclone detects on a Storage Box; spelling them out skips
+# the detection, which logs a NOTICE each time it can't save its results.
+dest=":sftp,host=$STORAGEBOX_USER.your-storagebox.de,user=$STORAGEBOX_USER,port=23,key_file=$SSH_KEY,known_hosts_file=/root/.ssh/known_hosts,shell_type=unix,md5sum_command=md5sum,sha1sum_command=sha1sum:$DEST_DIR"
+
+state=/var/lib/keepass-backup
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+name="$(basename "$SOURCE")"
+stem="${name%.*}" ext="${name##*.}"
+today="$(TZ=America/Toronto date +%F)"
+
+rclone copyto "gdrive:$SOURCE" "$tmp/$name"
+hash="$(sha256sum "$tmp/$name" | cut -d' ' -f1)"
+
+if [ "$hash" = "$(cat "$state/last.sha256" 2>/dev/null || true)" ]; then
+  echo "Unchanged since the last backup; nothing to upload."
+else
+  rclone copyto "$tmp/$name" "$dest/$stem-$today.$ext"
+  echo "$hash" > "$state/last.sha256"
+  echo "Uploaded $stem-$today.$ext"
+fi
+
+# Prune by the date in the name, not the file's modtime (rclone keeps the
+# source's modtime, which can be old for a file that rarely changes). The
+# newest copy is always kept, however old.
+cutoff="$(TZ=America/Toronto date -d "-$KEEP_DAYS days" +%F)"
+newest="$(rclone lsf --files-only "$dest" | grep -E "^$stem-[0-9]{4}-[0-9]{2}-[0-9]{2}\.$ext\$" | sort | tail -1)"
+rclone lsf --files-only "$dest" | grep -E "^$stem-[0-9]{4}-[0-9]{2}-[0-9]{2}\.$ext\$" | while read -r f; do
+  d="${f#"$stem-"}"; d="${d%".$ext"}"
+  if [[ "$d" < "$cutoff" && "$f" != "$newest" ]]; then
+    rclone deletefile "$dest/$f"
+    echo "Pruned $f"
+  fi
+done
