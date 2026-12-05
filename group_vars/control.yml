@@ -10,7 +10,7 @@ shell_users:
     home: "/home/{{ dev_user }}"
 
 # Hetzner Storage Box (SFTP on port 23), reached with a key made on this server.
-storagebox_user: u000000  # TODO: the box's username
+storagebox_user: u726207  
 storagebox_ssh_key: /root/.ssh/storagebox_ed25519
 # Daily dated copy of the KeePass database from Google Drive (tasks/keepass_backup.yml).
 keepass_backup:
