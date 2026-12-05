@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the KeePass database from Google Drive to the Storage Box
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/keepass-backup.env
+StateDirectory=keepass-backup
+ExecStart=/usr/local/bin/keepass-backup

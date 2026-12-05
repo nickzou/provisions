@@ -9,6 +9,16 @@ shell_users:
   - name: "{{ dev_user }}"
     home: "/home/{{ dev_user }}"
 
+# Hetzner Storage Box (SFTP on port 23), reached with a key made on this server.
+storagebox_user: u000000  # TODO: the box's username
+storagebox_ssh_key: /root/.ssh/storagebox_ed25519
+# Daily dated copy of the KeePass database from Google Drive (tasks/keepass_backup.yml).
+keepass_backup:
+  source: notpassword/true_notmaster.kdbx  # path in My Drive
+  dest_dir: backups/keepass
+  keep_days: 90
+  on_calendar: "*-*-* 03:17:00 America/Toronto"
+
 # Web hosting (web.yml)
 server_hostname: parthica
 deploy_user: deploy

@@ -20,6 +20,7 @@
       - build-essential
       - fastfetch
       - btop
+      - rclone
       - lazygit
       - git-delta
       - curl
@@ -165,6 +166,12 @@
             mode: "0644"
             validate: /usr/sbin/sshd -t -f %s
           notify: Reload sshd
+
+    - name: KeePass backup
+      ansible.builtin.include_tasks:
+        file: tasks/keepass_backup.yml
+        apply:
+          become: true
 
     - name: User setup
       ansible.builtin.include_tasks:

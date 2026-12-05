@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily KeePass backup to the Storage Box
+
+[Timer]
+OnCalendar={{ keepass_backup.on_calendar }}
+# Run at boot if the server was off at the scheduled time.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
