@@ -8,8 +8,10 @@ set -euo pipefail
 
 # An on-the-fly rclone remote, so the Storage Box needs no rclone.conf entry.
 # The Drive remote ("gdrive") is in rclone.conf: it holds an OAuth token, so
-# it's set up by hand with `rclone config`, not by Ansible.
-dest=":sftp,host=$STORAGEBOX_USER.your-storagebox.de,user=$STORAGEBOX_USER,port=23,key_file=$SSH_KEY,known_hosts_file=/root/.ssh/known_hosts:$DEST_DIR"
+# it's set up by hand with `rclone config`, not by Ansible. The shell and hash
+# settings are what rclone detects on a Storage Box; spelling them out skips
+# the detection, which logs a NOTICE each time it can't save its results.
+dest=":sftp,host=$STORAGEBOX_USER.your-storagebox.de,user=$STORAGEBOX_USER,port=23,key_file=$SSH_KEY,known_hosts_file=/root/.ssh/known_hosts,shell_type=unix,md5sum_command=md5sum,sha1sum_command=sha1sum:$DEST_DIR"
 
 state=/var/lib/keepass-backup
 tmp="$(mktemp -d)"
